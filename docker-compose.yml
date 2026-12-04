@@ -176,18 +176,18 @@ services:
       # created by migration 113, provisioned + verified at startup from
       # FSEVEN_APP_DB_PASSWORD — the controller refuses to boot if the role can
       # bypass RLS). Every tenant-scoped request handler now sets the per-request
-      # `app.current_org_id` GUC via acquire_org_scoped, so FORCE RLS enforces org
-      # isolation at the DB layer; non-tenant paths (migrations, bootstrap,
-      # cross-org workers, control plane) run as the owner role over
+      # `app.current_org_id` GUC via acquire_org_scoped, so FORCE RLS
+      # enforces org isolation at the DB layer; non-tenant paths (migrations,
+      # bootstrap, cross-org workers, control plane) run as the owner role over
       # DATABASE_ADMIN_URL below. ROLLBACK: point DATABASE_URL back at the owner
-      # role `seven:${POSTGRES_PASSWORD}` and redeploy (no data migration). Audit
-      # Run 34/35 INF3: reuse the SAME fail-closed `:?` form as the postgres
-      # service and the OpenFGA datastore URI so every interpolation of
+      # role `seven:${POSTGRES_PASSWORD}` and redeploy (no data migration).
+      # Audit Run 34/35 INF3: reuse the SAME fail-closed `:?` form as the
+      # postgres service and the OpenFGA datastore URI so every interpolation of
       # POSTGRES_PASSWORD shares one source of truth. The prior
       # `${POSTGRES_PASSWORD:-}` empty default was the divergent fallback the
-      # finding flagged — it would have handed the controller an empty DB password
-      # if the var were unset. `:?` makes `docker compose` abort before the
-      # controller starts instead of silently using an empty credential.
+      # finding flagged — it would have handed the controller an empty DB
+      # password if the var were unset. `:?` makes `docker compose` abort before
+      # the controller starts instead of silently using an empty credential.
       DATABASE_URL: "postgres://fseven_app:${FSEVEN_APP_DB_PASSWORD:?FSEVEN_APP_DB_PASSWORD is required for the RLS serving-role cutover; install.sh generates it and backfills an existing .env}@postgres:5432/seven_controller"
       # Migrations + privileged bootstrap + cross-org workers connect as the owner
       # role `seven` (this MUST stay the owner role for migrations/RLS-bypass paths).

@@ -411,14 +411,14 @@ if grep -Eq '^[[:space:]]*build:[[:space:]]*$' "$ROOT_DIR/docker-compose.yml"; t
   exit 1
 fi
 
-# INF7 pins the THIRD-PARTY images by digest; the FIRST-PARTY controller image stays
-# tag-referenced (`:latest`) so installs track releases. That leaves a gap:
-# the compose can depend on a controller capability the published `:latest` predates
-# (the DOA: post-CD10 fseven_app compose vs a stale v0.2.2 image).
-# tests/controller-image-parity.sh enforces the floor against the PUBLISHED image;
-# assert the floor DECLARATION here too, in this network-free gate, so a compose
-# resync that drops the top-level x- key is caught even when the live parity job is
-# not exercised.
+# INF7 pins the THIRD-PARTY images by digest; the FIRST-PARTY
+# controller image stays tag-referenced (`:latest`) so installs track releases.
+# That leaves a gap: the compose can depend on a controller capability
+# the published `:latest` predates (the DOA: post-CD10 fseven_app compose vs a stale
+# v0.2.2 image). tests/controller-image-parity.sh enforces the floor against the
+# PUBLISHED image; assert the floor DECLARATION here too, in this network-free gate,
+# so a compose resync that drops the top-level x- key is caught even when the live
+# parity job is not exercised.
 assert_contains \
   "$ROOT_DIR/docker-compose.yml" \
   'x-fseven-controller-contract:' \
@@ -1433,18 +1433,18 @@ PY
 }
 
 make_chmod_stub() {
-  # A `chmod` interceptor that proves order of operations rather than final state.
-  # Both installers restrict files by shelling out to chmod on this platform
-  # (install.sh directly; install.ps1 via Protect-FilePath's non-Windows branch —
-  # the exact call site the Windows Set-Acl branch replaces), so it sees every
-  # restriction as it happens.
+  # A `chmod` interceptor that proves ORDER OF OPERATIONS rather than final
+  # state. Both installers restrict files by shelling out to chmod on this
+  # platform (install.sh directly; install.ps1 via Protect-FilePath's non-Windows
+  # branch — the exact call site the Windows Set-Acl branch replaces), so it sees
+  # every restriction as it happens.
   #
   #   * records "<path>|<size>" — the file's size AT THE MOMENT it is restricted,
   #     which is what says whether secret bytes were already on disk at the
   #     permissive inherited mode/ACL;
   #   * FSEVEN_TEST_CHMOD_FAIL=<suffix> makes the matching chmod FAIL, which under
-  #     `set -e` kills install.sh mid-flight, so a scenario can prove the
-  #     secret-copy cleanup survives a crash.
+  #     `set -e` kills install.sh mid-flight, which proves the secret-copy
+  #     cleanup survives a crash.
   #
   # It delegates to the real chmod, so it is transparent to any scenario that does
   # not set FSEVEN_CHMOD_TRACE.

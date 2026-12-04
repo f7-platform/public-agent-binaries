@@ -171,16 +171,16 @@ PY
 # temporary is gone. These two functions are armed as traps around each window.
 pb4_backup_clean() { rm -f "$ENV_FILE.pb4.bak" "$ENV_FILE.pab4.tmp"; }
 
-# A signal handler MUST terminate the script itself. Bash runs an INT/TERM/HUP trap
-# and then *RESUMES* at the next command, so `trap 'rm -f …' EXIT INT TERM HUP`
-# deleted the backup and then carried straight on to `docker compose pull` / `up`,
-# SWALLOWING the operator's Ctrl-C. Before that trap existed, Ctrl-C aborted the
-# install (default disposition); after it, the abort was ignored. Restore the abort:
-# clean up, restore the default disposition, and re-raise, so the process really
-# dies by the signal and the parent shell sees death-by-signal rather than success.
-# `exit` is the belt-and-braces fallback for the case where the signal is blocked or
-# ignored (128+signum, the conventional status a shell reports for a signal-killed
-# child).
+# A signal handler MUST terminate the script itself. Bash runs an INT/TERM/HUP
+# trap and then *RESUMES* at the next command, so `trap 'rm -f …' EXIT INT TERM HUP`
+# deleted the backup and then carried straight on to
+# `docker compose pull` / `up`, SWALLOWING the operator's Ctrl-C. Before that trap
+# existed, Ctrl-C aborted the install (default disposition); after it, the abort was
+# ignored. Restore the abort: clean up, restore the default disposition, and
+# re-raise, so the process really dies by the signal and the parent shell sees
+# death-by-signal rather than success. `exit` is the belt-and-braces fallback for
+# the case where the signal is blocked or ignored (128+signum, the conventional
+# status a shell reports for a signal-killed child).
 pb4_backup_abort() {
   local sig="$1" status="$2"
   pb4_backup_clean

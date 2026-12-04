@@ -123,13 +123,13 @@ jobs:
         shell: powershell
         run: ./tests/install-ps1-windows-powershell-51.ps1 -Engine pwsh
 
-  # Published controller-image parity gate. The env-contract gate above renders the
-  # compose in isolation; it never looks at the IMAGE the compose points at, which
-  # is exactly how the "dead on arrival" community stack shipped (compose synced to
-  # the post-CD10 fseven_app serving role, published `:latest` stuck at the
-  # pre-CD10 v0.2.2 that never provisions that role). This job reads the published
-  # image's org.opencontainers.image.version and fails when it is older than the
-  # compose's declared min_controller_version floor.
+  # Published controller-image parity gate. The env-contract
+  # gate above renders the compose in isolation; it never looks at the IMAGE the
+  # compose points at, which is exactly how the "dead on arrival" community stack
+  # shipped (compose synced to the post-CD10 fseven_app serving role, published
+  # `:latest` stuck at the pre-CD10 v0.2.2 that never provisions that role). This
+  # job reads the published image's org.opencontainers.image.version and fails when
+  # it is older than the compose's declared min_controller_version floor.
   controller-image-parity:
     runs-on: ubuntu-latest
     env:
