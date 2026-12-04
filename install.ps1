@@ -69,11 +69,8 @@ function Invoke-Docker {
     # PAB5 / PAB6 (Audit Run 43). Every docker call in this script goes through
     # here, for two reasons that are both about the shell README.md advertises:
     #
-    #   * A native command's non-zero exit raises no exception, so the try/catch
-    #     that used to wrap `docker compose version` and `docker info` never ran
-    #     its catch, `pull` and `up -d` were not checked at all, and "fseven
-    #     controller is running" was printed whether or not anything was (PAB5).
-    #     Callers read .ExitCode and decide.
+    #   * A native command's non-zero exit raises no exception, so callers read
+    #     .ExitCode and decide.
     #   * Under Windows PowerShell 5.1, with the Stop preference this script sets,
     #     redirecting a native command's stderr (2>$null, 2>&1) wraps each stderr
     #     line in a NativeCommandError record and the first one is a terminating
@@ -100,10 +97,8 @@ function Invoke-Docker {
 }
 
 function Invoke-ControllerPsql([string]$Sql) {
-    # One query against the controller database through the compose project, as
-    # the agent step needs; empty on any failure, so a docker or psql error can
-    # never be mistaken for a value (the stderr it used to discard is now part of
-    # the output, see Invoke-Docker).
+    # Empty on any failure, so a docker or psql error can never be mistaken for a
+    # value.
     $r = Invoke-Docker @('compose', 'exec', '-T', 'postgres', 'psql', '-U', 'seven', '-d', 'seven_controller', '-tAc', $Sql)
     if ($r.ExitCode -ne 0) { return '' }
     return $r.Output.Trim()
@@ -242,16 +237,11 @@ function Write-SecretFile([string]$Path, [string]$Content) {
 function Add-SecretLines([string]$Path, [string]$Content) {
     # Append secrets to .env, preserving LF endings.
     #
-    # PB5: restrict BEFORE the append, not after. This used to be
-    # AppendAllText-then-Protect-FilePath, which was safe only *by assumption* -
-    # "the .env is already restricted". That assumption does not hold on the
-    # UPGRADE path (the Add-SecretLines backfills of CREDENTIAL_ENCRYPTION_KEY and
-    # of FSEVEN_APP_DB_PASSWORD),
-    # which appends to a `.env` written by an OLDER installer - i.e. one created
-    # before the PB5 fix, at the install directory's inherited ACL. Appending a
-    # freshly-minted secret to a world-readable file and tightening it afterwards
-    # is the write-then-restrict TOCTOU PB5 names, re-created on the upgrade path.
-    # Restricting first is correct on every path and costs one Set-Acl/chmod.
+    # PB5: restrict BEFORE the append, not after. On the UPGRADE path (the
+    # Add-SecretLines backfills of CREDENTIAL_ENCRYPTION_KEY and of
+    # FSEVEN_APP_DB_PASSWORD) the `.env` may have been written by an older
+    # installer at the install directory's inherited ACL, so appending a fresh
+    # secret and tightening afterwards is the write-then-restrict TOCTOU PB5 names.
     if (-not (Test-Path $Path)) {
         New-Item -ItemType File -Path $Path -Force | Out-Null
     }
@@ -438,8 +428,7 @@ Docker is not installed. Install Docker Desktop for Windows first:
 '@
     }
 
-    # PAB5: a native command's non-zero exit raises no exception, so the try/catch
-    # that used to sit here never caught anything. Read the exit code instead.
+    # A native command's non-zero exit raises no exception, so read the exit code.
     $composeProbe = Invoke-Docker @('compose', 'version')
     if ($composeProbe.ExitCode -ne 0) {
         Write-Fail "Docker Compose v2 is required ('docker compose'). Update Docker Desktop.`n$($composeProbe.Output)"
@@ -622,11 +611,9 @@ if ($FreshInstall) {
 }
 
 # -- Step 3c. Persistent JWT signing key (PB4) ------------------------
-# Parity with install.sh Step 3c. Runs for BOTH fresh installs and existing .env
-# files (the function is a no-op when the key is already present), so a Windows
-# install created before this change is topped up on the next run instead of
-# staying on the ephemeral key forever. Placed after the compose fetch because it
-# verifies the PEM renders through `docker compose config` before keeping it.
+# Parity with install.sh Step 3c. Runs for fresh installs and existing .env files
+# alike (a no-op when the key is present). Placed after the compose fetch because
+# it verifies the PEM renders through `docker compose config` before keeping it.
 Add-PersistentJwtKey -EnvFile $EnvFile -VerifyRender
 
 # -- Step 4. Pull + up ------------------------------------------------
@@ -636,8 +623,7 @@ Add-PersistentJwtKey -EnvFile $EnvFile -VerifyRender
 $env:PORT = [string]$Port
 $env:CONTROLLER_IMAGE = $Image
 
-# PAB5: `pull` and `up -d` used to run unchecked, and "is running" was printed
-# whatever they did. Each is read for its exit code; a failure stops here.
+# `pull` and `up -d` are each read for their exit code; a failure stops here.
 Write-Step "Pulling latest controller image"
 $pull = Invoke-Docker @('compose', '--profile', 'community', 'pull')
 if ($pull.Output) { Write-Host $pull.Output }
@@ -867,7 +853,7 @@ function Install-FsevenAgent {
 }
 
 # Decide whether to run the agent install. The agent is shelved and the
-# current release publishes no agent installer (#59), so the installer no
+# current release publishes no agent installer, so the installer no
 # longer offers it; only an explicit -WithAgent runs the agent step.
 $shouldInstall = $WithAgent -and -not $NoAgent
 if ($shouldInstall) {

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
+# Controller-image parity gate.
 #
-# Controller-image parity gate — Audit Run 37, issue #29 (criterion 3).
-#
-# THE FAILURE THIS EXISTS FOR (#29, "dead on arrival"):
+# THE FAILURE THIS EXISTS FOR:
 #   `docker-compose.yml` was synced to the post-CD10 controller — its serving pool
 #   connects as the least-privilege `fseven_app` role, which the controller only
 #   provisions in builds at/after v0.3.0 — while the published `:latest` image was
@@ -21,7 +20,7 @@
 #   earliest controller release whose image provides the capabilities this compose
 #   depends on. This gate reads the *published* controller image's
 #   `org.opencontainers.image.version` label and FAILS when it is older than that
-#   floor. A stale `:latest` (the #29 condition) fails CI here, forcing a current
+#   floor. A stale `:latest` fails CI here, forcing a current
 #   controller image to be published before the drift can reach a self-hoster.
 #
 # FAIL-CLOSED, everywhere (the BF14/PB6 lesson: a check that cannot observe its

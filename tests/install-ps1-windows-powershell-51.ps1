@@ -17,9 +17,8 @@
 #
 # This gate runs the REAL install.ps1, as a child powershell.exe (the 5.1 engine),
 # against a stub `docker.cmd` placed ahead of PATH. The stub never contacts a
-# daemon. Unlike the bash stub in tests/bootstrap-handoff-static.sh, whose `volume`
-# answer used to exit 1 silently, this one writes to stderr exactly where the real
-# CLI does, because that stderr is the whole question. The harness captures the
+# daemon. It writes to stderr exactly where the real CLI does, because that stderr
+# is the whole question. The harness captures the
 # child's stdout and stderr to files (Start-Process redirects, which bypass the
 # wrapping entirely), prints everything it saw, and only then asserts, so a red run
 # shows what 5.1 actually did rather than just that it failed.
@@ -28,7 +27,7 @@
 # real docker, is a failure, never a skip (the PB6 lesson: a check that silently
 # skips is not a check).
 #
-# -Engine pwsh (#69): README.md also promises PowerShell 7, and its command,
+# -Engine pwsh: README.md also promises PowerShell 7, and its command,
 # `irm <url> | iex`, is the one path whose text no other job tests. With -Engine
 # pwsh the harness still runs under 5.1 (it checks that below) but starts the
 # installer as a child pwsh.exe, runs only the two fresh-install scenarios (the
@@ -202,7 +201,7 @@ function Read-TextFile([string]$Path) {
     return ''
 }
 
-# -- The raw.githubusercontent.com stand-in (#69) ----------------------------
+# -- The raw.githubusercontent.com stand-in ---------------------------------
 # README.md's Windows command fetches install.ps1 with Invoke-RestMethod. To test
 # the text an operator receives, the -ViaIex scenario makes the child engine run
 # that same Invoke-RestMethod against this listener on the loopback address,
@@ -283,7 +282,7 @@ function Invoke-Installer {
     # Start-InstallerServer below, which serves the checkout's install.ps1 byte for
     # byte with the content type raw.githubusercontent.com sends. The text iex
     # parses is therefore what irm returns to an operator: a UTF-8 byte-order mark
-    # at the start of the file reaches iex as U+FEFF and fails the parse (#69), which
+    # at the start of the file reaches iex as U+FEFF and fails the parse, which
     # the earlier stand-in, Get-Content -Raw -Encoding UTF8, hid by stripping it.
     # The default runs the file the way a downloaded copy or the release asset is
     # run, `powershell -File install.ps1`.
@@ -451,9 +450,8 @@ if (@(($freshTimeout.Calls -split "`r?`n") | Where-Object { $_ -match '^compose 
 Pass "PAB6: a fresh install.ps1 reaches its bootstrap-timeout branch under Windows PowerShell 5.1 while every poll makes docker write to stderr"
 
 # ── Scenario 2: docker FAILS at info, pull, up (PAB5) ───────────────────────
-# A native command's non-zero exit raises no exception, so the try/catch that
-# used to wrap the preflight never fired, pull and up were unchecked, and "is
-# running" was printed regardless. On the 5.1 engine specifically.
+# A native command's non-zero exit raises no exception, so the installer must read
+# each exit code and stop. On the 5.1 engine specifically.
 function Get-EnvValue([string]$Path, [string]$Key) {
     $m = Select-String -Path $Path -Pattern "^$Key=(.*)$" | Select-Object -First 1
     if ($m) { return $m.Matches[0].Groups[1].Value.Trim() }

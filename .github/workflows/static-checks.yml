@@ -19,10 +19,7 @@ name: static-checks
 # FSEVEN_REQUIRE_DOCKER / FSEVEN_REQUIRE_PWSH / FSEVEN_REQUIRE_TOOLS make the gate
 # FAIL rather than skip if docker, pwsh, python3 or openssl is missing from the
 # runner. A check that silently skips is not a check — that is precisely how PB4
-# stayed open on Windows for three audit runs while CI was green. FSEVEN_REQUIRE_TOOLS
-# closes the last of those: several PB4 assertions (the rendered-PEM round-trips and
-# the Ed25519 key-validity checks) used to no-op with no guard at all whenever
-# python3/openssl were absent.
+# stayed open on Windows for three audit runs while CI was green.
 #
 # The ubuntu job runs install.ps1 under PowerShell Core on LINUX, where
 # Protect-FilePath takes its `chmod` branch — it proves the ordering logic and
@@ -35,7 +32,7 @@ on:
   push:
     branches: [main]
   schedule:
-    # #29: the published `:latest` image and this compose can drift apart BETWEEN
+    # The published `:latest` image and this compose can drift apart BETWEEN
     # releases (the DOA was a compose synced ahead of a stale image, with no PR to
     # this repo to trip a push/PR check). Re-run the controller-image parity gate
     # weekly so a stale published image is caught even when nothing here changes.
@@ -106,7 +103,7 @@ jobs:
   # `pwsh` is PowerShell 7) against a stub docker.cmd that writes to stderr where
   # the real CLI does and never contacts a daemon.
   #
-  # #69: README.md's Windows command is `irm <url> | iex`, for 5.1 and 7 alike. The
+  # README.md's Windows command is `irm <url> | iex`, for 5.1 and 7 alike. The
   # script's fresh-iex scenario fetches install.ps1 with the real Invoke-RestMethod
   # from a loopback listener that serves it as raw.githubusercontent.com does, so a
   # byte-order mark reaches Invoke-Expression as it would for an operator. The
@@ -126,13 +123,13 @@ jobs:
         shell: powershell
         run: ./tests/install-ps1-windows-powershell-51.ps1 -Engine pwsh
 
-  # #29 (Audit Run 37) — Published controller-image parity gate. The env-contract
-  # gate above renders the compose in isolation; it never looks at the IMAGE the
-  # compose points at, which is exactly how the "dead on arrival" community stack
-  # shipped (compose synced to the post-CD10 fseven_app serving role, published
-  # `:latest` stuck at the pre-CD10 v0.2.2 that never provisions that role). This
-  # job reads the published image's org.opencontainers.image.version and fails when
-  # it is older than the compose's declared min_controller_version floor.
+  # Published controller-image parity gate. The env-contract gate above renders the
+  # compose in isolation; it never looks at the IMAGE the compose points at, which
+  # is exactly how the "dead on arrival" community stack shipped (compose synced to
+  # the post-CD10 fseven_app serving role, published `:latest` stuck at the
+  # pre-CD10 v0.2.2 that never provisions that role). This job reads the published
+  # image's org.opencontainers.image.version and fails when it is older than the
+  # compose's declared min_controller_version floor.
   controller-image-parity:
     runs-on: ubuntu-latest
     env:

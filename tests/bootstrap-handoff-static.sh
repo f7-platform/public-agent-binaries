@@ -26,12 +26,9 @@ assert_not_contains() {
 }
 
 # ── Fail-closed tool guard ───────────────────────────────────────────────────
-# A check that silently skips is not a check. Several PB4 assertions used to
-# no-op whenever python3/openssl were absent, with no guard of any kind — the
-# same shape that let PB4 stay open on Windows for three audit runs while CI was
-# green. FSEVEN_REQUIRE_TOOLS=1 (set by CI, alongside FSEVEN_REQUIRE_DOCKER and
-# FSEVEN_REQUIRE_PWSH) turns every one of those skips into a hard failure, so the
-# runner can never quietly stop checking.
+# A check that silently skips is not a check. FSEVEN_REQUIRE_TOOLS=1 (set by CI,
+# alongside FSEVEN_REQUIRE_DOCKER and FSEVEN_REQUIRE_PWSH) turns every skip for a
+# missing python3, openssl, docker or pwsh into a hard failure, so the runner can never quietly stop checking.
 #
 # Returns 0 when every tool is present; returns 1 when one is missing and the
 # guard is OFF (local dev convenience); EXITS non-zero when one is missing and
@@ -275,10 +272,8 @@ assert_contains \
   "$ROOT_DIR/docker-compose.yml" \
   '${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432' \
   'INF9: POSTGRES_PORT host-port override (controller parity)'
-# PAB15 (Run 43): the header used to claim the file is "resynced verbatim" from
-# the controller's compose, while PAB2's fix deliberately diverges it (no build
-# stanza) and PAB7 now does too (loopback controller bind). The header must say
-# the file deliberately differs and that a sync must keep those differences.
+# PAB15: the header must say the file deliberately differs and that a sync must keep
+# those differences.
 assert_contains \
   "$ROOT_DIR/docker-compose.yml" \
   'derived from fseven-controller/docker-compose.yml and deliberately' \
@@ -366,12 +361,8 @@ assert_contains \
 
 # INF7 (Run 34..37, MEDIUM): every third-party image in the published compose
 # must be pinned by immutable digest, in parity with the fseven-controller
-# source-of-truth compose (pinned there by a1f8b99, Run 35). The release.yml
-# compose sync has been dormant since 2026-04-24, so the pins never propagated
-# and this published mirror kept mutable tags for three audit runs — and
-# image-digest pinning was this gate's ONE known parity blind spot (run-37
-# pass-2-silo-13 §12). Assert the exact source-of-truth digests, then assert
-# structurally that NO third-party image line can ever ship unpinned again.
+# source-of-truth compose. Assert the exact source-of-truth digests, then assert structurally
+# that NO third-party image line can ever ship unpinned again.
 assert_contains \
   "$ROOT_DIR/docker-compose.yml" \
   'image: postgres:16-alpine@sha256:e013e867e712fec275706a6c51c966f0bb0c93cfa8f51000f85a15f9865a28cb' \
@@ -420,14 +411,14 @@ if grep -Eq '^[[:space:]]*build:[[:space:]]*$' "$ROOT_DIR/docker-compose.yml"; t
   exit 1
 fi
 
-# #29 (Run 37): INF7 pins the THIRD-PARTY images by digest; the FIRST-PARTY
-# controller image stays tag-referenced (`:latest`) so installs track releases.
-# That leaves the gap #29 named — the compose can depend on a controller capability
-# the published `:latest` predates (the DOA: post-CD10 fseven_app compose vs a stale
-# v0.2.2 image). tests/controller-image-parity.sh enforces the floor against the
-# PUBLISHED image; assert the floor DECLARATION here too, in this network-free gate,
-# so a compose resync that drops the top-level x- key is caught even when the live
-# parity job is not exercised.
+# INF7 pins the THIRD-PARTY images by digest; the FIRST-PARTY controller image stays
+# tag-referenced (`:latest`) so installs track releases. That leaves a gap:
+# the compose can depend on a controller capability the published `:latest` predates
+# (the DOA: post-CD10 fseven_app compose vs a stale v0.2.2 image).
+# tests/controller-image-parity.sh enforces the floor against the PUBLISHED image;
+# assert the floor DECLARATION here too, in this network-free gate, so a compose
+# resync that drops the top-level x- key is caught even when the live parity job is
+# not exercised.
 assert_contains \
   "$ROOT_DIR/docker-compose.yml" \
   'x-fseven-controller-contract:' \
@@ -589,7 +580,7 @@ if [[ "$(grep -c '^    Write-ScrubGuidance \$SecretsPath$' "$ROOT_DIR/install.ps
   exit 1
 fi
 
-# #59: the agent is shelved and the Latest release (v0.3.0) has no agent
+# The agent is shelved and the Latest release (v0.3.0) has no agent
 # installer and no release has ever carried a `.sha256` sidecar, so the README
 # says the agent is shelved and carries no agent download through
 # releases/latest, no sidecar fetch, and no claim that sidecars are published.
@@ -671,9 +662,8 @@ assert_contains \
   'Release notes should say which signing and notarization' \
   'per-release signing/notarization status'
 # PAB11 (audit run 43): the per-tag paragraph above said releases publish
-# `.sha256` sidecars, which no release has carried (README.md, CLAUDE.md and
-# the Copilot instructions say so, and #60 removed the snippets that fetched
-# them). Pin the corrected sentence and refuse the old one.
+# `.sha256` sidecars, which no release has carried. Pin the corrected
+# sentence and refuse the old one.
 assert_contains \
   "$ROOT_DIR/CHANGELOG.md" \
   'No release has published `.sha256` sidecar files' \
@@ -732,7 +722,7 @@ assert_not_contains \
   'SHA256SUMS' \
   'stale copilot instructions SHA256SUMS flow'
 
-# ── Audit Run 43 (#62): PAB4, PAB5, PAB6, PAB17, PAB19, SEC14 ─────────────────
+# ── Audit Run 43: PAB4, PAB5, PAB6, PAB17, PAB19, SEC14 ─────────────────
 # Structural guards; the behavioural proofs are in the scenarios further down.
 
 # PAB4: a --port / --image (-Port / -Image) given on a re-run must win over .env.
@@ -766,11 +756,10 @@ assert_contains "$ROOT_DIR/README.md" 'a re-run never moves' \
   'PAB4: README says what the flags do on a re-run'
 
 # PAB5 / PAB6: every docker call in install.ps1 goes through Invoke-Docker, which
-# reads the exit code (a native command's non-zero exit raises no exception, so
-# the try/catch that used to wrap the preflight never caught anything) and keeps
-# a redirected stderr from becoming a terminating error under Windows PowerShell
-# 5.1 (the real docker writes "Error: No such volume" to stderr on every fresh
-# install at the stale-volume probe, which aborted the install on 5.1).
+# reads the exit code (a native command's non-zero exit raises no exception) and
+# keeps a redirected stderr from becoming a terminating error under Windows
+# PowerShell 5.1, where the real docker's "Error: No such volume" on a fresh
+# install's stale-volume probe would otherwise abort the install.
 assert_contains "$ROOT_DIR/install.ps1" 'function Invoke-Docker' \
   'PAB5/PAB6: install.ps1 has one native-docker helper'
 assert_contains "$ROOT_DIR/install.ps1" 'if ($pull.ExitCode -ne 0) {' \
@@ -793,14 +782,13 @@ if [[ "$(grep -c '& docker @Arguments 2>&1' "$ROOT_DIR/install.ps1")" -ne 1 ]]; 
   printf 'PAB5/PAB6: Invoke-Docker must be the one place install.ps1 invokes docker\n' >&2
   exit 1
 fi
-# PAB6 and #69: install.ps1 is pure ASCII and has no byte-order mark, because it
+# PAB6: install.ps1 is pure ASCII and has no byte-order mark, because it
 # is run two ways and each rules out one of the encodings that would otherwise do.
 #  * No mark: README.md's Windows command is `irm <url> | iex`. Invoke-RestMethod
 #    keeps a UTF-8 byte-order mark as the character U+FEFF at the start of the text
 #    it returns, Invoke-Expression does not treat U+FEFF as whitespace, so the
 #    `param(...)` block is no longer first and the whole script fails to parse on
-#    Windows PowerShell 5.1 and PowerShell 7 before one statement runs (#69, which
-#    #65's mark caused).
+#    Windows PowerShell 5.1 and PowerShell 7 before one statement runs.
 #  * ASCII only: `powershell -File install.ps1` under Windows PowerShell 5.1 reads
 #    a file with no mark in the machine's ANSI code page, so any byte of 0x80 or
 #    above is decoded as some other character; the em dash's bytes decoded to curly
@@ -1238,10 +1226,6 @@ file_mode() {
 first_pem_body_line() {
   # The first base64 line of the PEM inside CONTROLLER_JWT_PRIVATE_KEY: a stable
   # fingerprint of the provisioned key that needs neither python3 nor openssl.
-  # The "did the re-run rotate the key?" assertions used to read this out of a
-  # .pem file that was only produced when openssl AND python3 were both present —
-  # so on a runner missing either, the no-rotation check compared against an
-  # empty string and could not fail.
   sed -n '/^CONTROLLER_JWT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----$/{n;p;q;}' "$1"
 }
 
@@ -1292,10 +1276,9 @@ make_docker_stub() {
   #                                CONTROLLER_IMAGE Compose would actually have used
   #                                (PAB4).
   #
-  # PAB6 (Run 43): the stub writes to stderr where the real CLI does. Its `volume`
-  # answer used to exit 1 silently; the real `docker volume inspect` of a missing
-  # volume prints "Error: No such volume" to stderr, and under Windows PowerShell
-  # 5.1 that line was a terminating error that aborted every fresh install.
+  # PAB6: the stub writes to stderr where the real CLI does. The real `docker
+  # volume inspect` of a missing volume prints "Error: No such volume" to stderr,
+  # which is a terminating error under Windows PowerShell 5.1.
   local stub="$1/docker"
   cat > "$stub" <<'STUB'
 #!/usr/bin/env bash
@@ -1403,9 +1386,8 @@ assert_env_pem_renders() {
   # test serialized itself: the thing that must not break is the exact byte
   # sequence the installer writes, passed through the exact parser Compose uses.
   local dir="$1" label="$2"
-  # Fail closed on CI (FSEVEN_REQUIRE_DOCKER / FSEVEN_REQUIRE_TOOLS): these used to
-  # be three bare `|| return 0`s, so on a runner that lost python3 or openssl this
-  # entire assertion would evaporate and the gate would still go green.
+  # Each require_* fails closed on CI (FSEVEN_REQUIRE_DOCKER / FSEVEN_REQUIRE_TOOLS),
+  # so a runner that lost docker, python3 or openssl fails here instead of skipping.
   require_real_docker "PB4 [$label] installer-written PEM round-trip" || return 0
   require_tools "PB4 [$label] installer-written PEM round-trip" python3 openssl || return 0
 
@@ -1451,18 +1433,18 @@ PY
 }
 
 make_chmod_stub() {
-  # A `chmod` interceptor, used to prove ORDER OF OPERATIONS rather than final
-  # state. Both installers restrict files by shelling out to chmod on this
-  # platform (install.sh directly; install.ps1 via Protect-FilePath's non-Windows
-  # branch — the exact call site the Windows Set-Acl branch replaces), so it sees
-  # every restriction as it happens.
+  # A `chmod` interceptor that proves order of operations rather than final state.
+  # Both installers restrict files by shelling out to chmod on this platform
+  # (install.sh directly; install.ps1 via Protect-FilePath's non-Windows branch —
+  # the exact call site the Windows Set-Acl branch replaces), so it sees every
+  # restriction as it happens.
   #
   #   * records "<path>|<size>" — the file's size AT THE MOMENT it is restricted,
   #     which is what says whether secret bytes were already on disk at the
   #     permissive inherited mode/ACL;
   #   * FSEVEN_TEST_CHMOD_FAIL=<suffix> makes the matching chmod FAIL, which under
-  #     `set -e` kills install.sh mid-flight — used to prove the secret-copy
-  #     cleanup survives a crash.
+  #     `set -e` kills install.sh mid-flight, so a scenario can prove the
+  #     secret-copy cleanup survives a crash.
   #
   # It delegates to the real chmod, so it is transparent to any scenario that does
   # not set FSEVEN_CHMOD_TRACE.
@@ -1623,8 +1605,7 @@ assert_env_pem_renders "$sh_fresh" "install.sh"
 
 # ── Scenario 2: fresh install, bootstrap TIMES OUT ──────────────────────────
 # This branch leaves the cleartext credential on disk exactly like the happy
-# path, and before this fix it told the operator how to REVEAL the password
-# while never telling them to delete it.
+# path, so it too must tell the operator to delete it.
 sh_timeout="$scenario_root/sh-timeout"
 sh_out2="$scenario_root/sh-out-2.txt"
 run_install_sh "$sh_timeout" no no 2 "$sh_out2"
@@ -1645,9 +1626,7 @@ assert_output_contains "$sh_out3" 'docker compose exec controller rm -f /app/mod
   'PB3: install.sh scrub guidance on the RE-RUN branch'
 
 # The re-run must NOT rotate the persistent key (rotating it invalidates every
-# outstanding agent bearer token). Compared against a fingerprint taken with
-# sed — NOT against a .pem file that only exists when openssl+python3 do, which
-# is what this assertion used to depend on.
+# outstanding agent bearer token).
 if ! grep -Fqx -- "$sh_key_fingerprint" "$sh_fresh/.env"; then
   printf 'PB4: install.sh ROTATED CONTROLLER_JWT_PRIVATE_KEY on re-run (must be preserved)\n' >&2
   exit 1
@@ -1979,7 +1958,7 @@ run_abort_scenario() {
   # (a) the leak criterion
   assert_no_backup_left "$dir" "install.sh (SIG$sig inside the backup window)"
 
-  # (b) the ABORT criterion — the half PR #31 broke.
+  # (b) the ABORT criterion: the process dies by the signal.
   if [[ "$rc" -ne "$expect_rc" ]]; then
     printf 'PB5 [%s]: install.sh exited %s, expected %s (128+signum).\n' "$sig" "$rc" "$expect_rc" >&2
     printf '     The signal handler cleaned up and RESUMED instead of aborting: bash runs an\n' >&2
@@ -2202,9 +2181,8 @@ PY
   printf 'PAB4: install.ps1 -Port/-Image win over .env on a re-run; URL, Compose and .env agree; flagless keeps .env (verified)\n'
 
   # ── PAB5 (install.ps1): docker FAILS at info, pull, up ────────────────────
-  # A native command's non-zero exit raises no exception, so before this fix the
-  # preflight's try/catch never fired, pull and up were unchecked, and "is running"
-  # was printed regardless.
+  # A native command's non-zero exit raises no exception, so the installer must
+  # read each exit code and stop.
   run_fail_scenario_ps1() {
     local fail="$1" next="$2"
     local dir="$scenario_root/ps-fail-$fail" out="$scenario_root/ps-out-fail-$fail.txt"
