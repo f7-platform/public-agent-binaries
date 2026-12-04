@@ -25,8 +25,7 @@
 #                                 and the controller provisions + verifies
 #                                 (NOSUPERUSER/NOBYPASSRLS) at startup (Audit Run
 #                                 34, CD1/CD9/INF4). The CD10 serving-role cutover
-#                                 (Audit Run 35, #229; #200 added the per-request
-#                                 app.current_org_id GUC) is LIVE in this compose:
+#                                 is LIVE in this compose:
 #                                 the serving pool connects as `fseven_app` over
 #                                 DATABASE_URL and the `:?` form fails closed on an
 #                                 empty value, while migrations/bootstrap keep the
@@ -74,8 +73,8 @@
 # tests/published-compose-contract.sh asserts them over the compose the release
 # manifest names, which is the file the installers actually deploy (PAB8).
 
-# ── Controller-image contract (Audit Run 37, #29) ────────────────────────────
-# The DEAD-ON-ARRIVAL failure (#29): this compose was synced to the post-CD10
+# ── Controller-image contract ────────────────────────────────────────────────
+# The DEAD-ON-ARRIVAL failure: this compose was synced to the post-CD10
 # controller — its serving pool connects as the least-privilege `fseven_app`
 # role, a capability the controller only provisions in builds AT OR AFTER the
 # version below — while the published `:latest` image was still the pre-CD10
@@ -177,7 +176,7 @@ services:
       # created by migration 113, provisioned + verified at startup from
       # FSEVEN_APP_DB_PASSWORD — the controller refuses to boot if the role can
       # bypass RLS). Every tenant-scoped request handler now sets the per-request
-      # `app.current_org_id` GUC via acquire_org_scoped (#200), so FORCE RLS
+      # `app.current_org_id` GUC via acquire_org_scoped, so FORCE RLS
       # enforces org isolation at the DB layer; non-tenant paths (migrations,
       # bootstrap, cross-org workers, control plane) run as the owner role over
       # DATABASE_ADMIN_URL below. ROLLBACK: point DATABASE_URL back at the owner
@@ -225,8 +224,8 @@ services:
   # nor starts OpenFGA. See §G4 (single-code-path: authorizer interface,
   # not conditional compose).
   openfga:
-    # INF7 (Audit Run 34/35): pin by immutable digest (matches the digest pinned
-    # in openfga/Dockerfile by PR #243), not the mutable `:v1.8` tag.
+    # INF7 (Audit Run 34/35): pin by immutable digest, not the mutable `:v1.8`
+    # tag.
     image: openfga/openfga:v1.8@sha256:1e84deddc7c84de8344f3eb0d443c5439666198b68ac37c24fd76fd2e8c1f629
     container_name: fseven-openfga
     restart: unless-stopped

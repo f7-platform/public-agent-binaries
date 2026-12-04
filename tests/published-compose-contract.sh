@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-#
-# Published-compose contract gate — Audit Run 43, PAB8 / PAB15 (#62).
+# Published-compose contract gate — Audit Run 43, PAB8 / PAB15.
 #
 # WHAT THIS EXISTS FOR:
 #   install.sh and install.ps1 fetch the compose file the release manifest names
@@ -21,9 +20,9 @@
 #      secret propagation. Any missing fails the job.
 #   3. The published file is compared with the tree, comments aside. Each KNOWN
 #      divergence is named in the output and does not fail: which of the two is
-#      canonical is the controller release owner's open question (recorded on
-#      #62), and this job reports the gap rather than deciding it. Any OTHER
-#      divergence fails the job, so a change on either side is read by a person.
+#      canonical is the controller release owner's open question, and this job
+#      reports the gap rather than deciding it. Any OTHER divergence fails the job,
+#      so a change on either side is read by a person.
 #
 # Usage:
 #   tests/published-compose-contract.sh

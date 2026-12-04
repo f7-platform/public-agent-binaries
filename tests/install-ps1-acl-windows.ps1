@@ -232,8 +232,8 @@ the new file takes the DIRECTORY's inheritable ACL, not the source file's explic
 # ── Scenario 3: the UPGRADE path — restrict BEFORE appending to an old .env ─────
 # install.ps1 backfills CREDENTIAL_ENCRYPTION_KEY / FSEVEN_APP_DB_PASSWORD into a .env
 # written by an OLDER installer — one created before the PB5 fix, at the directory's
-# inherited ACL. Add-SecretLines used to append the freshly minted secret FIRST and
-# restrict afterwards, so the new secret landed in a world-readable file. Final ACL
+# inherited ACL. Appending the new secret before restricting would land it in a
+# world-readable file. Final ACL
 # cannot see this (the restriction is re-asserted after the append); only order can.
 Write-Host "`n== PB5/Windows: a pre-existing readable .env is restricted BEFORE new secrets are appended ==" -ForegroundColor Cyan
 $upg      = Join-Path $Root 'upgrade'

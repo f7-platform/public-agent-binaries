@@ -173,7 +173,7 @@ pb4_backup_clean() { rm -f "$ENV_FILE.pb4.bak" "$ENV_FILE.pab4.tmp"; }
 
 # A signal handler MUST terminate the script itself. Bash runs an INT/TERM/HUP
 # trap and then *RESUMES* at the next command, so `trap 'rm -f …' EXIT INT TERM HUP`
-# (Audit Run 37 / PR #31) deleted the backup and then carried straight on to
+# deleted the backup and then carried straight on to
 # `docker compose pull` / `up`, SWALLOWING the operator's Ctrl-C. Before that trap
 # existed, Ctrl-C aborted the install (default disposition); after it, the abort was
 # ignored. Restore the abort: clean up, restore the default disposition, and
@@ -507,13 +507,10 @@ fi
 
 # ── Step 4. Pull + up ────────────────────────────────────────────────
 log "Pulling latest controller image"
-# PAB17 (Audit Run 43): the pull output used to go to a fixed, predictable file
-# name in the shared /tmp directory, which another user on the host could
-# pre-create (or plant content in) and which the unrecognised-failure branch
-# left behind. The
-# log is a mktemp file now: created 0600 with a name nobody can predict, removed
-# on success and on the recognised failure, and named to the operator only on
-# the unrecognised one, where its content is the diagnosis.
+# The pull log is a mktemp file, created 0600 with a name nobody can predict,
+# because another user on the host could pre-create a fixed name in /tmp. It is
+# removed on success and on the recognised failure, and named to the operator
+# only on the unrecognised one, where its content is the diagnosis.
 PULL_LOG="$(mktemp "${TMPDIR:-/tmp}/fseven-pull.XXXXXX")"
 if ! docker compose --profile community pull 2>&1 | tee "$PULL_LOG"; then
   if grep -qiE 'manifest unknown|not found|denied|unauthorized' "$PULL_LOG"; then
@@ -579,20 +576,11 @@ while [[ $(date +%s) -lt $DEADLINE ]]; do
 done
 
 # ── Step 6. Print URLs + credentials ─────────────────────────────────
-# PB3 (Audit Run 34/37): the controller writes the one-time bootstrap password
-# in CLEARTEXT to `secrets.env` on the model-storage volume. Controller images
-# at or after v0.3.0 — which is what `:latest` has published since 2026-07-14 —
-# delete it on the first successful admin login, but it sits there in cleartext
-# until that login happens and stays indefinitely for an operator who never
-# completes one, so the installer still tells them to scrub it. (This comment
-# said the published image predated the delete-on-login behavior; that was true
-# of v0.2.2 and stopped being true when v0.3.0 published.) The Run-34 fix
-# printed this guidance ONLY on the happy path — but the
-# credential is on disk on EVERY branch that reaches here (a re-run and a
-# bootstrap-timeout both leave the same cleartext file behind, and both of those
-# branches told the operator how to REVEAL the password while never telling them
-# to delete it). Emit it from one function called by every branch so the
-# guidance cannot drift back out of one of them.
+# PB3: the controller writes the one-time bootstrap password in CLEARTEXT to
+# `secrets.env` on the model-storage volume. Controller images at or after
+# v0.3.0 delete it on the first successful admin login, but it stays there for
+# an operator who never completes one, and it is on disk on EVERY branch that
+# reaches here, so one function called by every branch tells them to scrub it.
 print_scrub_guidance() {
   printf '  \033[1;33m→ After you have logged in, delete the one-time credentials file\n'
   printf '    (the bootstrap password is stored in cleartext at rest):\033[0m\n'
@@ -684,11 +672,9 @@ install_agent() {
   log "Minting single-use, 1h-TTL enrollment token"
   local mint_body mint_response token_hash
   mint_body="$(printf '{"label":"install.sh-%s","max_uses":1,"expires_in_hours":1}' "$host_name")"
-  # PAB19 (Audit Run 43): the admin API key used to be passed as a header
-  # argument on curl's command line, visible in the process list for the
-  # request's lifetime. It now
-  # reaches curl as a config line on standard input (`-K -`), written by printf,
-  # which is a shell builtin, so the key is never in any process's argument vector.
+  # The admin API key reaches curl as a config line on standard input (`-K -`),
+  # written by printf, a shell builtin, so the key is never in any process's
+  # argument vector or the process list.
   mint_response="$(printf 'header = "X-Admin-Key: %s"\n' "$ADMIN_API_KEY" \
     | curl -fsSL -X POST -K - \
     -H "Content-Type: application/json" \
@@ -808,7 +794,7 @@ install_agent() {
 }
 
 # Decide whether to run the agent install. The agent is shelved and the
-# current release publishes no agent installer (#59), so the installer no
+# current release publishes no agent installer, so the installer no
 # longer offers it; only an explicit --with-agent runs the agent step.
 if [[ "$WITH_AGENT" == "yes" ]]; then
   warn "The fseven agent is shelved and the current release publishes no agent
